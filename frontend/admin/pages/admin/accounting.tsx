@@ -118,10 +118,31 @@ const DEFAULT_RECONCILIATIONS: ReconciliationItem[] = [
         createdAt: '2026-11-08 14:10',
         bookingDate: '2026-11-09',
         roomName: 'Phòng Họp VIP 2'
+    },
+    {
+        id: 'rec-06',
+        bookingCode: 'BKG-202610-106',
+        channel: 'CASH',
+        transId: 'CSH_2026_0902',
+        orderAmount: 400000,
+        receivedAmount: 400000,
+        gatewayStatus: 'MATCHED',
+        reconciliationStatus: 'MATCHED',
+        notes: 'Thu tiền mặt tại quầy - Khách đặt trước cho ngày mai 09/11 (19:00 - 21:00)',
+        verifiedBy: 'Lễ Tân Ca Trực',
+        verifiedAt: '15:35',
+        createdAt: '2026-11-08 15:30',
+        bookingDate: '2026-11-09',
+        roomName: 'Phòng Họp VIP 1'
     }
 ];
 
 const STORAGE_KEY_RECON = 'smart_booking_reconciliations_v1';
+
+function extractDateOnly(dateOrIso?: string): string {
+    if (!dateOrIso) return '';
+    return dateOrIso.slice(0, 10);
+}
 
 function AccountingDashboardPage() {
     const [activeTab, setActiveTab] = useState<'RECONCILE' | 'CASH_DRAWER' | 'REVENUE'>('RECONCILE');
@@ -159,8 +180,8 @@ function AccountingDashboardPage() {
     // Lọc dữ liệu theo khoảng thời gian [Từ ngày] - [Đến ngày] dựa trên tiêu chí dateFilterDimension
     const filteredReconciliations = reconciliations.filter((item) => {
         const itemDate = dateFilterDimension === 'USAGE_DATE'
-            ? (item.bookingDate || item.createdAt.split(' ')[0])
-            : item.createdAt.split(' ')[0]; // Định dạng YYYY-MM-DD
+            ? extractDateOnly(item.bookingDate || item.createdAt)
+            : extractDateOnly(item.createdAt);
         const matchesDate = (!startDate || itemDate >= startDate) && (!endDate || itemDate <= endDate);
         const matchesChannel = filterChannel === 'ALL' || item.channel === filterChannel;
         const matchesStatus = filterStatus === 'ALL' || item.reconciliationStatus === filterStatus;
@@ -171,7 +192,8 @@ function AccountingDashboardPage() {
     const DEFAULT_CASH_LOGS: CashDrawerLog[] = [
         { id: 'c-01', date: '2026-11-08', time: '08:00', type: 'IN', amount: 2000000, staffName: 'Nguyễn Văn Quản Lý', notes: 'Tiền mặt đầu ca bàn giao', bookingDate: '2026-11-08', timeSlot: '08:00 - 08:30', roomName: 'Két lễ tân' },
         { id: 'c-02', date: '2026-11-08', time: '09:20', type: 'IN', amount: 700000, staffName: 'Lễ Tân Ca Trực', notes: 'Thu tiền mặt đơn BKG-202610-104', bookingDate: '2026-11-08', timeSlot: '09:00 - 11:00', roomName: 'Phòng Hội Thảo A', bookingCode: 'BKG-202610-104' },
-        { id: 'c-03', date: '2026-11-08', time: '11:10', type: 'OUT', amount: 280000, staffName: 'Lễ Tân Ca Trực', notes: 'Hoàn tiền mặt 80% hủy đơn BKG-202610-099 (OTP duyệt)', bookingDate: '2026-11-08', timeSlot: '14:00 - 16:00', roomName: 'Phòng Họp VIP 1', bookingCode: 'BKG-202610-099' }
+        { id: 'c-03', date: '2026-11-08', time: '11:10', type: 'OUT', amount: 280000, staffName: 'Lễ Tân Ca Trực', notes: 'Hoàn tiền mặt 80% hủy đơn BKG-202610-099 (OTP duyệt)', bookingDate: '2026-11-08', timeSlot: '14:00 - 16:00', roomName: 'Phòng Họp VIP 1', bookingCode: 'BKG-202610-099' },
+        { id: 'c-04', date: '2026-11-08', time: '15:30', type: 'IN', amount: 400000, staffName: 'Lễ Tân Ca Trực', notes: 'Thu tiền mặt đơn BKG-202610-106 (dùng ngày 09/11)', bookingDate: '2026-11-09', timeSlot: '19:00 - 21:00', roomName: 'Phòng Họp VIP 1', bookingCode: 'BKG-202610-106' }
     ];
 
     // Dữ liệu quỹ tiền mặt ca trực (hỗ trợ lưu trữ vĩnh viễn và đồng bộ tự động)
@@ -195,6 +217,7 @@ function AccountingDashboardPage() {
                 if (res.ok) {
                     const json = await res.json();
                     if (json.data && Array.isArray(json.data)) {
+                        // 1. Đồng bộ Sổ Quỹ Tiền Mặt (cashLogs)
                         setCashLogs(prev => {
                             const map = new Map<string, CashDrawerLog>();
                             prev.forEach(log => map.set(log.id, log));
@@ -202,12 +225,15 @@ function AccountingDashboardPage() {
                             json.data.forEach((b: any) => {
                                 if (b.paymentMethod === 'CASH_ON_ARRIVAL') {
                                     const logId = b.cashBookEntryId || `c-${b.id}`;
-                                    const datePart = b.createdAt ? b.createdAt.split('T')[0] : (b.bookingDate || '2026-11-08');
-                                    const timePart = b.createdAt ? (b.createdAt.split('T')[1]?.slice(0, 5) || '12:00') : '12:00';
-                                    const bookingDatePart = b.bookingDate || (b.startTime ? b.startTime.split('T')[0] : datePart);
-                                    const startH = b.startTime ? b.startTime.split('T')[1]?.slice(0, 5) : '';
-                                    const endH = b.endTime ? b.endTime.split('T')[1]?.slice(0, 5) : '';
+                                    const datePart = extractDateOnly(b.createdAt) || (b.bookingDate || '2026-11-08');
+                                    const timePart = b.createdAt && b.createdAt.includes('T')
+                                        ? b.createdAt.split('T')[1].slice(0, 5)
+                                        : (b.createdAt && b.createdAt.includes(' ') ? b.createdAt.split(' ')[1] : '12:00');
+                                    const bookingDatePart = b.bookingDate || (b.startTime ? extractDateOnly(b.startTime) : datePart);
+                                    const startH = b.startTime ? b.startTime.slice(11, 16) : '';
+                                    const endH = b.endTime ? b.endTime.slice(11, 16) : '';
                                     const slotStr = startH && endH ? `${startH} - ${endH}` : (b.slotId || '');
+                                    const amt = typeof b.totalAmount === 'number' ? b.totalAmount : Number(b.totalAmount);
 
                                     if (!map.has(logId)) {
                                         map.set(logId, {
@@ -215,7 +241,7 @@ function AccountingDashboardPage() {
                                             date: datePart,
                                             time: timePart,
                                             type: 'IN',
-                                            amount: typeof b.totalAmount === 'number' ? b.totalAmount : Number(b.totalAmount),
+                                            amount: amt,
                                             staffName: 'Lễ Tân Ca Trực',
                                             notes: `Thu tiền mặt đơn ${b.bookingCode || b.id} - ${b.customerName || 'Khách tại quầy'}`,
                                             bookingDate: bookingDatePart,
@@ -233,6 +259,49 @@ function AccountingDashboardPage() {
                             } catch {}
                             return merged;
                         });
+
+                        // 2. Đồng bộ Lưới Đối Soát Giao Dịch & Ghi Chú (reconciliations) cho kênh CASH
+                        setReconciliations(prevRecon => {
+                            const reconMap = new Map<string, ReconciliationItem>();
+                            prevRecon.forEach(r => reconMap.set(r.bookingCode || r.id, r));
+
+                            json.data.forEach((b: any) => {
+                                if (b.paymentMethod === 'CASH_ON_ARRIVAL') {
+                                    const key = b.bookingCode || b.id;
+                                    const datePart = extractDateOnly(b.createdAt) || (b.bookingDate || '2026-11-08');
+                                    const timePart = b.createdAt && b.createdAt.includes('T')
+                                        ? b.createdAt.split('T')[1].slice(0, 5)
+                                        : (b.createdAt && b.createdAt.includes(' ') ? b.createdAt.split(' ')[1] : '12:00');
+                                    const bookingDatePart = b.bookingDate || (b.startTime ? extractDateOnly(b.startTime) : datePart);
+                                    const amt = typeof b.totalAmount === 'number' ? b.totalAmount : Number(b.totalAmount);
+
+                                    if (!reconMap.has(key)) {
+                                        reconMap.set(key, {
+                                            id: `rec-cash-${b.id || b.bookingCode}`,
+                                            bookingCode: b.bookingCode || b.id,
+                                            channel: 'CASH',
+                                            transId: b.cashBookEntryId || `CSH-${b.id}`,
+                                            orderAmount: amt,
+                                            receivedAmount: amt,
+                                            gatewayStatus: 'MATCHED',
+                                            reconciliationStatus: 'MATCHED',
+                                            notes: `Thu tiền mặt tại quầy cho đơn ${b.bookingCode || b.id} - ${b.customerName || 'Khách tại quầy'}`,
+                                            verifiedBy: 'Lễ Tân Ca Trực',
+                                            verifiedAt: timePart,
+                                            createdAt: `${datePart} ${timePart}`,
+                                            bookingDate: bookingDatePart,
+                                            roomName: b.roomName || 'Phòng họp'
+                                        });
+                                    }
+                                }
+                            });
+
+                            const mergedRecon = Array.from(reconMap.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                            try {
+                                localStorage.setItem(STORAGE_KEY_RECON, JSON.stringify(mergedRecon));
+                            } catch {}
+                            return mergedRecon;
+                        });
                     }
                 }
             } catch {}
@@ -242,10 +311,15 @@ function AccountingDashboardPage() {
 
         const handleSync = () => {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY_CASH_LOGS);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
+                const rawLogs = localStorage.getItem(STORAGE_KEY_CASH_LOGS);
+                if (rawLogs) {
+                    const parsed = JSON.parse(rawLogs);
                     if (Array.isArray(parsed)) setCashLogs(parsed);
+                }
+                const rawRecon = localStorage.getItem(STORAGE_KEY_RECON);
+                if (rawRecon) {
+                    const parsed = JSON.parse(rawRecon);
+                    if (Array.isArray(parsed)) setReconciliations(parsed);
                 }
             } catch {}
         };
@@ -255,7 +329,9 @@ function AccountingDashboardPage() {
 
     // [UAT-ARCHITECT-FIX] Áp dụng bộ lọc khoảng thời gian theo tiêu chí dateFilterDimension
     const filteredCashLogs = cashLogs.filter((c) => {
-        const targetDate = dateFilterDimension === 'USAGE_DATE' ? (c.bookingDate || c.date) : c.date;
+        const targetDate = dateFilterDimension === 'USAGE_DATE'
+            ? extractDateOnly(c.bookingDate || c.date)
+            : extractDateOnly(c.date);
         return (!startDate || targetDate >= startDate) && (!endDate || targetDate <= endDate);
     });
 
@@ -275,7 +351,9 @@ function AccountingDashboardPage() {
         }>();
 
         filteredCashLogs.forEach(c => {
-            const groupDate = dateFilterDimension === 'USAGE_DATE' ? (c.bookingDate || c.date) : c.date;
+            const groupDate = dateFilterDimension === 'USAGE_DATE'
+                ? extractDateOnly(c.bookingDate || c.date)
+                : extractDateOnly(c.date);
             if (!map.has(groupDate)) {
                 map.set(groupDate, {
                     date: groupDate,
@@ -688,7 +766,13 @@ function AccountingDashboardPage() {
                                     <tr className="border-b border-slate-800 text-slate-400">
                                         <th className="pb-3 font-semibold">Mã Đơn Phòng</th>
                                         <th className="pb-3 font-semibold">Cổng GD</th>
-                                        <th className="pb-3 font-semibold">Mã GD Cổng / Ngân Hàng</th>
+                                        <th className="pb-3 font-semibold">Mã GD / Tham Chiếu</th>
+                                        <th className={`pb-3 font-semibold whitespace-nowrap ${dateFilterDimension === 'TRANSACTION_DATE' ? 'text-amber-400 font-bold' : ''}`}>
+                                            Thời Gian GD {dateFilterDimension === 'TRANSACTION_DATE' ? '●' : ''}
+                                        </th>
+                                        <th className={`pb-3 font-semibold whitespace-nowrap ${dateFilterDimension === 'USAGE_DATE' ? 'text-sky-400 font-bold' : ''}`}>
+                                            Ngày Dùng Phòng {dateFilterDimension === 'USAGE_DATE' ? '●' : ''}
+                                        </th>
                                         <th className="pb-3 font-semibold">Số Tiền Đơn</th>
                                         <th className="pb-3 font-semibold">Thực Nhận</th>
                                         <th className="pb-3 font-semibold">Trạng Thái Đối Soát</th>
@@ -700,19 +784,40 @@ function AccountingDashboardPage() {
                                 <tbody className="divide-y divide-slate-800/60">
                                     {filteredReconciliations.length === 0 ? (
                                         <tr>
-                                            <td colSpan={9} className="py-8 text-center text-slate-500">
-                                                Không tìm thấy giao dịch nào trong khoảng thời gian từ {startDate} đến {endDate}.
+                                            <td colSpan={11} className="py-8 text-center text-slate-500">
+                                                Không tìm thấy giao dịch nào phù hợp trong khoảng thời gian từ {startDate} đến {endDate}.
                                             </td>
                                         </tr>
                                     ) : (
                                         filteredReconciliations.map(rec => (
                                         <tr key={rec.id} className="hover:bg-slate-800/30 transition">
-                                            <td className="py-3.5 font-bold text-white">{rec.bookingCode}</td>
-                                            <td className="py-3.5 font-bold text-pink-400">{rec.channel}</td>
-                                            <td className="py-3.5 font-mono text-slate-400">{rec.transId}</td>
-                                            <td className="py-3.5 font-semibold text-slate-200">{formatVND(rec.orderAmount)}</td>
-                                            <td className="py-3.5 font-semibold text-emerald-400">{formatVND(rec.receivedAmount)}</td>
-                                            <td className="py-3.5">
+                                            <td className="py-3.5 font-bold text-white whitespace-nowrap">
+                                                <div>{rec.bookingCode}</div>
+                                                {rec.roomName && <div className="text-[10px] text-slate-400 font-normal">{rec.roomName}</div>}
+                                            </td>
+                                            <td className="py-3.5 whitespace-nowrap font-bold">
+                                                <span className={`px-2 py-0.5 rounded text-[10px] ${
+                                                    rec.channel === 'CASH'
+                                                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                                                        : 'bg-pink-500/20 text-pink-400 border border-pink-500/30'
+                                                }`}>
+                                                    {rec.channel === 'CASH' ? '💵 TIỀN MẶT' : rec.channel}
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 font-mono text-slate-400 whitespace-nowrap">{rec.transId}</td>
+                                            <td className="py-3.5 whitespace-nowrap">
+                                                <span className={`font-mono ${dateFilterDimension === 'TRANSACTION_DATE' ? 'text-amber-300 font-bold' : 'text-slate-300'}`}>
+                                                    {rec.createdAt}
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 whitespace-nowrap">
+                                                <span className={`${dateFilterDimension === 'USAGE_DATE' ? 'text-sky-300 font-bold' : 'text-slate-300'}`}>
+                                                    📅 {rec.bookingDate || rec.createdAt.slice(0, 10)}
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 font-semibold text-slate-200 whitespace-nowrap">{formatVND(rec.orderAmount)}</td>
+                                            <td className="py-3.5 font-semibold text-emerald-400 whitespace-nowrap">{formatVND(rec.receivedAmount)}</td>
+                                            <td className="py-3.5 whitespace-nowrap">
                                                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                                                     rec.reconciliationStatus === 'MATCHED'
                                                         ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'

@@ -31,7 +31,50 @@ interface StoredBooking {
     createdAt: string;
 }
 
-const bookingsStore: StoredBooking[] = [];
+const defaultSeedBookings: StoredBooking[] = [
+    {
+        id: 'bkg-seed-01',
+        bookingCode: 'BKG-202610-104',
+        roomId: 'r0000000-0000-0000-0000-000000000002',
+        roomName: 'Phòng Hội Thảo A',
+        slotId: 'slot-r0000000-0000-0000-0000-000000000002-2026-11-08-09:00',
+        bookingDate: '2026-11-08',
+        startTime: '2026-11-08T09:00:00',
+        endTime: '2026-11-08T11:00:00',
+        bookingStatus: 'CONFIRMED_PAID',
+        paymentMethod: 'CASH_ON_ARRIVAL',
+        paymentStatus: 'PAID',
+        totalAmount: 700000,
+        cashBookEntryId: 'CSH_2026_0901',
+        customerName: 'Trần Văn Nam',
+        customerPhone: '0901234567',
+        notes: 'Lễ tân đã nộp tiền mặt vào két ca trực.',
+        corporateDebtAccount: null,
+        createdAt: '2026-11-08T13:00:00.000Z'
+    },
+    {
+        id: 'bkg-seed-02',
+        bookingCode: 'BKG-202610-106',
+        roomId: 'r0000000-0000-0000-0000-000000000001',
+        roomName: 'Phòng Họp VIP 1',
+        slotId: 'slot-r0000000-0000-0000-0000-000000000001-2026-11-09-19:00',
+        bookingDate: '2026-11-09',
+        startTime: '2026-11-09T19:00:00',
+        endTime: '2026-11-09T21:00:00',
+        bookingStatus: 'CONFIRMED_PAID',
+        paymentMethod: 'CASH_ON_ARRIVAL',
+        paymentStatus: 'PAID',
+        totalAmount: 400000,
+        cashBookEntryId: 'CSH_2026_0902',
+        customerName: 'Hoàng Minh Tuấn',
+        customerPhone: '0988776655',
+        notes: 'Thu tiền mặt tại quầy - Khách đặt trước cho ngày mai 09/11',
+        corporateDebtAccount: null,
+        createdAt: '2026-11-08T15:30:00.000Z'
+    }
+];
+
+const bookingsStore: StoredBooking[] = [...defaultSeedBookings];
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method === 'GET') {

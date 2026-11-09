@@ -269,6 +269,99 @@ describe('QuotaService & AccountingService Unit Tests', () => {
                 netAmount: 500000
             });
         });
+
+        it('TC-RECON-CASH-01: Lọc lưới theo tiêu chí Ngày giao dịch và kênh Tiền mặt (CASH) lên đủ danh sách đã thu tiền', () => {
+            function extractDateOnly(val?: string): string {
+                return (val || '').slice(0, 10);
+            }
+
+            const mockReconciliations = [
+                {
+                    id: 'rec-01',
+                    bookingCode: 'BKG-MOMO-01',
+                    channel: 'MOMO',
+                    createdAt: '2026-11-08 09:15',
+                    bookingDate: '2026-11-08',
+                    orderAmount: 650000
+                },
+                {
+                    id: 'rec-04',
+                    bookingCode: 'BKG-202610-104',
+                    channel: 'CASH',
+                    createdAt: '2026-11-08 13:00',
+                    bookingDate: '2026-11-08',
+                    orderAmount: 700000
+                },
+                {
+                    id: 'rec-06',
+                    bookingCode: 'BKG-202610-106',
+                    channel: 'CASH',
+                    createdAt: '2026-11-08T15:30:00.000Z', // ISO format có 'T' và múi giờ
+                    bookingDate: '2026-11-09', // Dùng ngày mai
+                    orderAmount: 400000
+                }
+            ];
+
+            const startDate = '2026-11-08';
+            const endDate = '2026-11-08';
+            const filterChannel: string = 'CASH';
+            const dateFilterDimension: string = 'TRANSACTION_DATE';
+
+            const filtered = mockReconciliations.filter(item => {
+                const itemDate = dateFilterDimension === 'USAGE_DATE'
+                    ? extractDateOnly(item.bookingDate || item.createdAt)
+                    : extractDateOnly(item.createdAt);
+                const matchesDate = (!startDate || itemDate >= startDate) && (!endDate || itemDate <= endDate);
+                const matchesChannel = filterChannel === 'ALL' || item.channel === filterChannel;
+                return matchesDate && matchesChannel;
+            });
+
+            // Phải lên đủ 2 đơn tiền mặt đã thu trong ngày 08/11 (kể cả đơn dùng ngày 09/11 và đơn ISO timestamp)
+            expect(filtered).toHaveLength(2);
+            expect(filtered.map(f => f.bookingCode)).toEqual(['BKG-202610-104', 'BKG-202610-106']);
+            expect(filtered.reduce((sum, f) => sum + f.orderAmount, 0)).toBe(1100000);
+        });
+
+        it('TC-RECON-CASH-02: Chuyển tiêu chí sang Ngày sử dụng phòng (USAGE_DATE) lọc chính xác đơn theo ngày đặt phòng', () => {
+            function extractDateOnly(val?: string): string {
+                return (val || '').slice(0, 10);
+            }
+
+            const mockReconciliations = [
+                {
+                    id: 'rec-04',
+                    bookingCode: 'BKG-202610-104',
+                    channel: 'CASH',
+                    createdAt: '2026-11-08 13:00',
+                    bookingDate: '2026-11-08',
+                    orderAmount: 700000
+                },
+                {
+                    id: 'rec-06',
+                    bookingCode: 'BKG-202610-106',
+                    channel: 'CASH',
+                    createdAt: '2026-11-08 15:30',
+                    bookingDate: '2026-11-09',
+                    orderAmount: 400000
+                }
+            ];
+
+            // Khi lọc theo USAGE_DATE cho ngày 2026-11-09:
+            const filteredUsageTomorrow = mockReconciliations.filter(item => {
+                const itemDate = extractDateOnly(item.bookingDate || item.createdAt);
+                return itemDate === '2026-11-09' && item.channel === 'CASH';
+            });
+            expect(filteredUsageTomorrow).toHaveLength(1);
+            expect(filteredUsageTomorrow[0].bookingCode).toBe('BKG-202610-106');
+
+            // Khi lọc theo USAGE_DATE cho ngày 2026-11-08:
+            const filteredUsageToday = mockReconciliations.filter(item => {
+                const itemDate = extractDateOnly(item.bookingDate || item.createdAt);
+                return itemDate === '2026-11-08' && item.channel === 'CASH';
+            });
+            expect(filteredUsageToday).toHaveLength(1);
+            expect(filteredUsageToday[0].bookingCode).toBe('BKG-202610-104');
+        });
     });
 });
 

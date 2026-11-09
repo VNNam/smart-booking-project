@@ -469,6 +469,8 @@ function CashBookingPage() {
 
             if (response.ok) {
                 const data = await response.json();
+                const confirmedAmount = typeof data.totalAmount === 'number' ? data.totalAmount : Number(data.totalAmount);
+                const confirmedCreatedIso = data.createdAt || new Date().toISOString();
                 setSuccessReceipt({
                     bookingCode: data.bookingCode,
                     roomName: bookedRoom.name,
@@ -477,13 +479,66 @@ function CashBookingPage() {
                     startTime: bookedSlot.startTime,
                     endTime: bookedSlot.endTime,
                     // [BA-FIX CB-09] Biên nhận dùng số tiền do server tính (khớp 100% với sổ quỹ CASH_BOOK_LOGS)
-                    totalAmount: typeof data.totalAmount === 'number' ? data.totalAmount : Number(data.totalAmount),
+                    totalAmount: confirmedAmount,
                     cashBookEntryId: data.cashBookEntryId,
-                    createdAt: data.createdAt || new Date().toISOString()
+                    createdAt: confirmedCreatedIso
                 });
 
                 // Cập nhật trạng thái slot trên giao diện sang BOOKED và lưu vĩnh viễn
                 markSlotBooked(bookedSlot.id, data?.slotId);
+
+                // [UAT-SYNC] Đồng bộ ngay lập tức sang Sổ quỹ tiền mặt và Lưới đối soát kế toán
+                try {
+                    const datePart = confirmedCreatedIso.slice(0, 10);
+                    const timePart = confirmedCreatedIso.includes('T')
+                        ? confirmedCreatedIso.split('T')[1].slice(0, 5)
+                        : (confirmedCreatedIso.includes(' ') ? confirmedCreatedIso.split(' ')[1] : '12:00');
+                    const bDatePart = payload.bookingDate || (payload.startTime ? payload.startTime.slice(0, 10) : datePart);
+                    const tSlotPart = `${payload.startTime?.slice(11, 16) || ''} - ${payload.endTime?.slice(11, 16) || ''}`;
+
+                    // 1. Đồng bộ Sổ Quỹ (CASH_LOGS)
+                    const rawLogs = localStorage.getItem('smart_booking_cash_logs_v1');
+                    const existingLogs = rawLogs ? JSON.parse(rawLogs) : [];
+                    const newLog = {
+                        id: data.cashBookEntryId || `c-${Date.now()}`,
+                        date: datePart,
+                        time: timePart,
+                        type: 'IN',
+                        amount: confirmedAmount,
+                        staffName: 'Lễ Tân Ca Trực',
+                        notes: `Thu tiền mặt đơn ${data.bookingCode} - ${customerName.trim()}`,
+                        bookingDate: bDatePart,
+                        timeSlot: tSlotPart,
+                        roomName: bookedRoom.name,
+                        bookingCode: data.bookingCode
+                    };
+                    localStorage.setItem('smart_booking_cash_logs_v1', JSON.stringify([newLog, ...existingLogs]));
+
+                    // 2. Đồng bộ Lưới Đối Soát (RECONCILIATIONS)
+                    const rawRecon = localStorage.getItem('smart_booking_reconciliations_v1');
+                    const existingRecon = rawRecon ? JSON.parse(rawRecon) : [];
+                    const newRecon = {
+                        id: `rec-cash-${data.bookingCode || Date.now()}`,
+                        bookingCode: data.bookingCode,
+                        channel: 'CASH',
+                        transId: data.cashBookEntryId || `CSH-${Date.now()}`,
+                        orderAmount: confirmedAmount,
+                        receivedAmount: confirmedAmount,
+                        gatewayStatus: 'MATCHED',
+                        reconciliationStatus: 'MATCHED',
+                        notes: `Thu tiền mặt tại quầy cho đơn ${data.bookingCode} - ${customerName.trim()}${notes ? ` (${notes.trim()})` : ''}`,
+                        verifiedBy: 'Lễ Tân Ca Trực',
+                        verifiedAt: timePart,
+                        createdAt: `${datePart} ${timePart}`,
+                        bookingDate: bDatePart,
+                        roomName: bookedRoom.name
+                    };
+                    localStorage.setItem('smart_booking_reconciliations_v1', JSON.stringify([newRecon, ...existingRecon]));
+
+                    window.dispatchEvent(new Event('storage'));
+                } catch (e) {
+                    console.error('Lỗi sync accounting storage:', e);
+                }
             } else if (MOCK_API_ENABLED && response.status === 404) {
                 // Chỉ dành cho môi trường demo không có backend (NEXT_PUBLIC_MOCK_API=true)
                 setSuccessReceipt(buildMockReceipt());
