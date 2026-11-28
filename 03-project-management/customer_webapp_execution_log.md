@@ -19,3 +19,4 @@
 | Phase 9 | Hardening Bảo mật Giai đoạn 1 (`SEC-01` → `SEC-06`, `/api/health`, Rate Limit, 32/32 Jest + E2E) | **DONE** | `frontend/web/lib/rateLimit.ts`, `frontend/web/lib/security.ts`, `frontend/web/next.config.js` |
 | Phase 10 | Nâng cấp QR Check-in chuẩn ISO/IEC 18004 (`qrcode`) | **DONE** | `frontend/web/components/QrCodeSvg.tsx` |
 | Phase 11 | Thiết kế UX/UI Light Mode + Wireframe Figma + Gallery Ảnh Phòng + Admin Image Sync | **DONE** | `02-architecture/customer_webapp_uiux_figma_design.md`, `03-project-management/uiux_redesign_review_report.md`, `frontend/admin/pages/api/admin/rooms/media.ts` |
+| Phase 12 | Xuất Live Figma Design File (Tokens + 3 Screens + 12 ảnh phòng thực tế) | **DONE** | `https://www.figma.com/design/nQzlNLZ7a4iCRjUxchJ2AR` |

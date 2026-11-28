@@ -2,6 +2,7 @@
 ## FRONT-END SITE KHÁCH HÀNG (`frontend/web`) — LIGHT MODERN HOSPITALITY EDITION
 
 - **Phiên bản:** 2.0 (Redesign từ Dark Slate sang Light Modern Hospitality + Room Photography Gallery + Admin Image Sync)
+- **Live Figma Design File:** https://www.figma.com/design/nQzlNLZ7a4iCRjUxchJ2AR (`Smart Meeting Room — Customer Web App (Light Mode UI & Wireframes)`)
 - **Ngày lập:** 28/11/2026
 - **Điều phối:** PM Agent
 - **Đội ngũ thiết kế:** UX/UI Specialist Agent, Frontend Lead Agent, System Architect Agent, Accessibility/QA Agent.
