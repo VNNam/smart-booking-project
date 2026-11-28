@@ -69,6 +69,27 @@ function writeGatewayStore(data: SharedGatewayStore): void {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
 }
 
+function resolveSystemAuditLogPath(): string {
+  const sharedFile = resolveSharedFile();
+  // sharedFile = <repo>/frontend/shared/payment-gateways.json -> <repo>/logs/payment-gateway-audit.log
+  const repoRoot = path.resolve(path.dirname(sharedFile), '../..');
+  return path.join(repoRoot, 'logs', 'payment-gateway-audit.log');
+}
+
+function appendSystemAuditLog(entry: PaymentGatewayAuditLog, ipAddress: string): string {
+  const logPath = resolveSystemAuditLogPath();
+  const dir = path.dirname(logPath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const record = {
+    level: 'AUDIT',
+    module: 'PAYMENT_GATEWAY_KILL_SWITCH',
+    ...entry,
+    ipAddress,
+  };
+  fs.appendFileSync(logPath, JSON.stringify(record) + '\n', 'utf8');
+  return logPath;
+}
+
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     const store = readGatewayStore();
@@ -145,6 +166,10 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
     store.auditLogs = store.auditLogs.slice(0, 100);
     writeGatewayStore(store);
 
+    const ipAddress =
+      String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1');
+    const systemLogFile = appendSystemAuditLog(auditEntry, ipAddress);
+
     return res.status(200).json({
       success: true,
       message: nextEnabled
@@ -153,6 +178,10 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
       gateway: store.gateways[idx],
       gateways: store.gateways,
       auditLogs: store.auditLogs,
+      persistence: {
+        sharedConfig: resolveSharedFile(),
+        systemAuditLog: systemLogFile,
+      },
     });
   }
 

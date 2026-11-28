@@ -1,4 +1,32 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import fs from 'fs';
+import path from 'path';
+
+function checkCashGatewayStatus(): { isEnabled: boolean; message: string } {
+    const candidates = [
+        path.resolve(process.cwd(), '../shared/payment-gateways.json'),
+        path.resolve(process.cwd(), 'frontend/shared/payment-gateways.json'),
+    ];
+    for (const file of candidates) {
+        if (fs.existsSync(file)) {
+            try {
+                const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+                const gw = Array.isArray(parsed.gateways)
+                    ? parsed.gateways.find((g: any) => g.code === 'CASH_ON_ARRIVAL')
+                    : null;
+                if (gw && gw.isEnabled === false) {
+                    return {
+                        isEnabled: false,
+                        message:
+                            gw.maintenanceMessage ||
+                            'Kênh thu tiền mặt tại quầy (CASH_ON_ARRIVAL) hiện đang bị Quản trị viên tạm đóng.',
+                    };
+                }
+            } catch {}
+        }
+    }
+    return { isEnabled: true, message: '' };
+}
 
 /**
  * Mảng phòng họp tham chiếu để tính giá chính xác tại quầy
@@ -117,6 +145,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 success: false,
                 code: 'INVALID_PAYMENT_METHOD',
                 message: 'Phương thức thanh toán không hợp lệ cho luồng thu tiền mặt tại quầy.'
+            });
+        }
+
+        // [KILL-SWITCH GUARD] Kiểm tra xem Admin có đang đóng kênh CASH_ON_ARRIVAL không
+        const cashGw = checkCashGatewayStatus();
+        if (!cashGw.isEnabled) {
+            return res.status(503).json({
+                success: false,
+                code: 'GATEWAY_DISABLED',
+                gateway: 'CASH_ON_ARRIVAL',
+                message: cashGw.message,
             });
         }
 

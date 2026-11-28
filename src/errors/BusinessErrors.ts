@@ -38,3 +38,14 @@ export class SlotInPastError extends BusinessError {
     }
 }
 
+export class GatewayDisabledError extends BusinessError {
+    public readonly gatewayCode: string;
+    constructor(
+        gatewayCode: string,
+        message = `Cổng thanh toán ${gatewayCode} hiện đang tạm ngưng hoạt động. Vui lòng chọn phương thức khác.`
+    ) {
+        super('GATEWAY_DISABLED', message, 503);
+        this.gatewayCode = gatewayCode;
+    }
+}
+

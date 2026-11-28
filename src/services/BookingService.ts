@@ -19,6 +19,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { MoMoPaymentService } from './momo';
 import { computeBookingAmount } from '../utils/businessTime';
 import { QuotaService } from './QuotaService';
+import { PaymentGatewayService } from './PaymentGatewayService';
 
 // ==============================================================================
 // 1. DATA TRANSFER OBJECTS (DTO) & INTERFACES
@@ -100,15 +101,18 @@ export class BookingService {
 
     private readonly momoService: MoMoPaymentService;
     private readonly quotaService: QuotaService;
+    private readonly paymentGatewayService?: PaymentGatewayService;
 
     constructor(
         private readonly dbPool: Pool,
         private readonly redisClient: Redis,
         momoService?: MoMoPaymentService,
-        quotaService?: QuotaService
+        quotaService?: QuotaService,
+        paymentGatewayService?: PaymentGatewayService
     ) {
         this.momoService = momoService || new MoMoPaymentService(this.dbPool, this.redisClient);
         this.quotaService = quotaService || new QuotaService(this.dbPool);
+        this.paymentGatewayService = paymentGatewayService;
     }
 
     /**
@@ -127,6 +131,21 @@ export class BookingService {
 
             if (!dto.roomId || typeof dto.roomId !== 'string' || dto.roomId.trim().length === 0) {
                 throw new BusinessError('INVALID_ROOM_ID', 'Mã phòng họp không được để trống.', 400);
+            }
+
+            // [KILL-SWITCH GUARD] Kiểm tra trạng thái đóng/mở cổng thanh toán tại Backend trước khi giữ chỗ
+            if (this.paymentGatewayService) {
+                const gatewayCode =
+                    dto.paymentMethod === 'ONLINE_GATEWAY'
+                        ? (dto.gatewayProvider || 'VNPAY')
+                        : dto.paymentMethod === 'PREPAID_WALLET'
+                        ? 'PREPAID_WALLET'
+                        : dto.paymentMethod === 'CASH_ON_ARRIVAL'
+                        ? 'CASH_ON_ARRIVAL'
+                        : null;
+                if (gatewayCode) {
+                    await this.paymentGatewayService.assertGatewayEnabled(gatewayCode);
+                }
             }
 
             let slotRow: any = null;
