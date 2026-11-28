@@ -42,9 +42,13 @@ export class AuthService {
     constructor(
         private readonly dbPool: Pool,
         private readonly redisClient: Redis,
-        jwtSecret = process.env.JWT_SECRET || 'c8f8b3c2980173295847e098df241746b149b1093847af2b6839174628394018'
+        jwtSecret?: string
     ) {
-        this.jwtSecret = jwtSecret;
+        const resolved = (jwtSecret || process.env.JWT_SECRET || '').trim();
+        if (process.env.NODE_ENV === 'production' && resolved.length < 32) {
+            throw new Error('[SECURITY FATAL] Biến môi trường JWT_SECRET (>= 32 ký tự) là BẮT BUỘC ở môi trường Production.');
+        }
+        this.jwtSecret = resolved || 'dev-only-fallback-jwt-secret-smart-booking-2026';
     }
 
     /**

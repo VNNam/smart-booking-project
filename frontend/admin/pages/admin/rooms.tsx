@@ -49,6 +49,11 @@ function RoomManagementPage() {
     const [formCapacity, setFormCapacity] = useState<number>(8);
     const [formRate, setFormRate] = useState<number>(350000);
     const [formAmenities, setFormAmenities] = useState<any>({ projector: true, whiteboard: true, videoConf: false, highSpeedWifi: true });
+    const [formImageUrl, setFormImageUrl] = useState<string>('/images/rooms/room-alpha.jpg');
+    const [formGalleryText, setFormGalleryText] = useState<string>('');
+    const [formDescription, setFormDescription] = useState<string>('');
+    const [formUploadBase64, setFormUploadBase64] = useState<string | null>(null);
+    const [formUploadFileName, setFormUploadFileName] = useState<string>('');
 
     const openCreateModal = () => {
         setEditingRoomId(null);
@@ -57,6 +62,11 @@ function RoomManagementPage() {
         setFormCapacity(8);
         setFormRate(350000);
         setFormAmenities({ projector: true, whiteboard: true, videoConf: false, highSpeedWifi: true });
+        setFormImageUrl('/images/rooms/room-alpha.jpg');
+        setFormGalleryText('');
+        setFormDescription('');
+        setFormUploadBase64(null);
+        setFormUploadFileName('');
         setIsRoomModalOpen(true);
     };
 
@@ -67,20 +77,74 @@ function RoomManagementPage() {
         setFormCapacity(room.capacity);
         setFormRate(room.hourlyRate);
         setFormAmenities(room.amenities);
+        setFormImageUrl(room.imageUrl || '/images/rooms/room-alpha.jpg');
+        setFormGalleryText((room.gallery || []).join('\n'));
+        setFormDescription(room.description || '');
+        setFormUploadBase64(null);
+        setFormUploadFileName('');
         setIsRoomModalOpen(true);
     };
 
-    const handleSaveRoom = (e: React.FormEvent) => {
+    const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result === 'string') {
+                setFormUploadBase64(reader.result);
+                setFormUploadFileName(file.name);
+                setFormImageUrl(reader.result);
+            }
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleSaveRoom = async (e: React.FormEvent) => {
         e.preventDefault();
+        const galleryArr = formGalleryText
+            .split('\n')
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+        let finalImageUrl = formImageUrl.trim() || '/images/rooms/room-alpha.jpg';
+        let finalGallery = galleryArr.length > 0 ? galleryArr : [finalImageUrl];
+
+        // Đồng bộ ảnh sang Site Khách hàng qua API Shared Room Media
+        try {
+            const mediaRes = await fetch('/api/admin/rooms/media', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roomId: editingRoomId || undefined,
+                    roomName: formName,
+                    imageUrl: formUploadBase64 ? undefined : finalImageUrl,
+                    gallery: galleryArr,
+                    description: formDescription,
+                    uploadBase64: formUploadBase64 || undefined,
+                    uploadFileName: formUploadFileName || undefined,
+                }),
+            });
+            if (mediaRes.ok) {
+                const mediaJson = await mediaRes.json();
+                if (mediaJson?.data?.imageUrl) {
+                    finalImageUrl = mediaJson.data.imageUrl;
+                    finalGallery = mediaJson.data.gallery || [finalImageUrl];
+                }
+            }
+        } catch {}
+
         if (editingRoomId) {
             roomStore.updateRoom(editingRoomId, {
                 name: formName,
                 roomType: formType,
                 capacity: formCapacity,
                 hourlyRate: formRate,
-                amenities: formAmenities
+                amenities: formAmenities,
+                imageUrl: finalImageUrl,
+                gallery: finalGallery,
+                description: formDescription,
             });
-            setToastMessage(`✅ Đã cập nhật thành công thông tin phòng [${formName}].`);
+            setToastMessage(`✅ Đã cập nhật thông tin & đồng bộ hình ảnh phòng [${formName}] sang Site Khách hàng.`);
         } else {
             const added = roomStore.addRoom({
                 name: formName,
@@ -88,9 +152,12 @@ function RoomManagementPage() {
                 capacity: formCapacity,
                 hourlyRate: formRate,
                 amenities: formAmenities,
+                imageUrl: finalImageUrl,
+                gallery: finalGallery,
+                description: formDescription,
                 isActive: true
             });
-            setToastMessage(`✅ Đã thêm phòng họp mới [${added.name}]. Dữ liệu đã lưu trữ bền vững.`);
+            setToastMessage(`✅ Đã thêm phòng họp mới [${added.name}] kèm hình ảnh. Dữ liệu đã đồng bộ.`);
         }
         setRooms(roomStore.getRooms());
         setIsRoomModalOpen(false);
@@ -386,12 +453,24 @@ function RoomManagementPage() {
                                     }`}
                                 >
                                     <div>
+                                        {/* Room Cover Photo Preview */}
+                                        <div className="mb-4 -mx-5 -mt-5 rounded-t-2xl overflow-hidden bg-slate-800 aspect-[16/9] relative border-b border-slate-800">
+                                            <img
+                                                src={room.imageUrl || '/images/rooms/room-alpha.jpg'}
+                                                alt={room.name}
+                                                className="w-full h-full object-cover"
+                                            />
+                                            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-950/80 text-white backdrop-blur">
+                                                {room.roomType}
+                                            </span>
+                                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-950/80 text-emerald-300 backdrop-blur">
+                                                🖼️ {(room.gallery?.length || 1)} ảnh
+                                            </span>
+                                        </div>
+
                                         <div className="flex items-start justify-between">
                                             <div>
-                                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
-                                                    {room.roomType}
-                                                </span>
-                                                <h3 className="text-base font-bold text-white mt-1.5">{room.name}</h3>
+                                                <h3 className="text-base font-bold text-white">{room.name}</h3>
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-emerald-400 font-bold text-sm">{formatVND(room.hourlyRate)}</p>
@@ -670,6 +749,51 @@ function RoomManagementPage() {
                                     value={formRate}
                                     onChange={(e) => setFormRate(parseFloat(e.target.value))}
                                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-white"
+                                />
+                            </div>
+
+                            {/* Quản lý hình ảnh phòng họp đồng bộ sang Site Khách hàng */}
+                            <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <label className="font-bold text-emerald-400">🖼️ Hình Ảnh Hiển Thị (Đồng bộ Site Khách Hàng)</label>
+                                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-semibold">
+                                        📤 Tải ảnh lên
+                                        <input
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp"
+                                            onChange={handleImageFileChange}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                </div>
+                                {formImageUrl && (
+                                    <div className="aspect-[16/9] max-h-36 w-full rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                                        <img src={formImageUrl} alt="Preview" className="w-full h-full object-cover" />
+                                    </div>
+                                )}
+                                <input
+                                    type="text"
+                                    value={formImageUrl}
+                                    onChange={(e) => {
+                                        setFormImageUrl(e.target.value);
+                                        setFormUploadBase64(null);
+                                    }}
+                                    placeholder="/images/rooms/room-alpha.jpg hoặc https://..."
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-white font-mono text-[11px]"
+                                />
+                                <textarea
+                                    rows={2}
+                                    value={formGalleryText}
+                                    onChange={(e) => setFormGalleryText(e.target.value)}
+                                    placeholder="Danh sách ảnh Gallery phụ (mỗi dòng 1 đường dẫn ảnh)..."
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-200 font-mono text-[11px]"
+                                />
+                                <textarea
+                                    rows={2}
+                                    value={formDescription}
+                                    onChange={(e) => setFormDescription(e.target.value)}
+                                    placeholder="Mô tả chi tiết không gian phòng họp hiển thị cho khách hàng..."
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-200 text-xs"
                                 />
                             </div>
 

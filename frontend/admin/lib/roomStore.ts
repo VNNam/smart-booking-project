@@ -25,6 +25,9 @@ export interface RoomItem {
     };
     isActive: boolean;
     maintenanceReason?: string;
+    imageUrl?: string;
+    gallery?: string[];
+    description?: string;
 }
 
 export interface PricingRuleItem {
@@ -65,7 +68,10 @@ export const DEFAULT_ROOMS: RoomItem[] = [
         capacity: 8,
         hourlyRate: 350000,
         amenities: { projector: true, whiteboard: true, highSpeedWifi: true },
-        isActive: true
+        isActive: true,
+        imageUrl: '/images/rooms/room-alpha.jpg',
+        gallery: ['/images/rooms/room-alpha.jpg', '/images/rooms/room-saigon.jpg'],
+        description: 'Phòng họp tiêu chuẩn ánh sáng tự nhiên, phù hợp họp nhóm 6-8 người.'
     },
     {
         id: 'r0000000-0000-0000-0000-000000000002',
@@ -74,17 +80,23 @@ export const DEFAULT_ROOMS: RoomItem[] = [
         capacity: 16,
         hourlyRate: 650000,
         amenities: { projector: true, whiteboard: true, videoConf: true, soundSystem: true, highSpeedWifi: true },
-        isActive: true
+        isActive: true,
+        imageUrl: '/images/rooms/room-tokyo.jpg',
+        gallery: ['/images/rooms/room-tokyo.jpg', '/images/rooms/room-newyork.jpg'],
+        description: 'Phòng họp điều hành cao cấp cách âm tuyệt đối, tích hợp Video Conference 4K.'
     },
     {
         id: 'r0000000-0000-0000-0000-000000000003',
-        name: 'Boardroom New York',
+        name: 'Grand Boardroom New York',
         roomType: 'BOARDROOM',
-        capacity: 24,
+        capacity: 25,
         hourlyRate: 1200000,
         amenities: { projector: true, whiteboard: true, videoConf: true, soundSystem: true, smartTv: true, highSpeedWifi: true },
         isActive: false, // Mặc định đang bảo trì kiểm kê
-        maintenanceReason: 'Đang bảo dưỡng định kỳ hệ thống âm thanh & máy chiếu'
+        maintenanceReason: 'Đang bảo dưỡng định kỳ hệ thống âm thanh & máy chiếu',
+        imageUrl: '/images/rooms/room-newyork.jpg',
+        gallery: ['/images/rooms/room-newyork.jpg', '/images/rooms/room-tokyo.jpg'],
+        description: 'Hội trường hội đồng quản trị & ký kết hợp đồng quy mô 25 người.'
     }
 ];
 

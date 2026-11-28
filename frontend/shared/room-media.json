@@ -1,0 +1,39 @@
+{
+  "r-01": {
+    "roomName": "Meeting Room Alpha",
+    "imageUrl": "/images/rooms/room-alpha.jpg",
+    "gallery": [
+      "/images/rooms/room-alpha.jpg",
+      "/images/rooms/room-saigon.jpg"
+    ],
+    "updatedAt": "2026-11-28T08:05:00.000Z"
+  },
+  "r-02": {
+    "roomName": "Executive Boardroom Tokyo",
+    "imageUrl": "/images/rooms/room-tokyo.jpg",
+    "gallery": [
+      "/images/rooms/room-tokyo.jpg",
+      "/images/rooms/room-newyork.jpg"
+    ],
+    "updatedAt": "2026-11-28T08:05:00.000Z"
+  },
+  "r-03": {
+    "roomName": "Grand Boardroom New York",
+    "imageUrl": "/images/rooms/room-newyork.jpg",
+    "gallery": [
+      "/images/rooms/room-newyork.jpg",
+      "/images/rooms/room-tokyo.jpg"
+    ],
+    "updatedAt": "2026-11-28T08:05:00.000Z"
+  },
+  "r-04": {
+    "roomName": "Creative Studio Saigon",
+    "imageUrl": "/images/rooms/room-saigon.jpg",
+    "gallery": [
+      "/images/rooms/room-saigon.jpg",
+      "/images/rooms/room-alpha.jpg"
+    ],
+    "updatedAt": "2026-11-28T08:05:00.000Z"
+  }
+}
+
