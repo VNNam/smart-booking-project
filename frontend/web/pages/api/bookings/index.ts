@@ -3,6 +3,7 @@ import { readStore, writeStore, toSafeUser, CustomerBookingRecord } from '../../
 import { extractBearerToken, verifySessionToken } from '../../../lib/security';
 import { STANDARD_TIME_SLOTS, calculateBookingPrice } from '../../../lib/bookingRules';
 import { dispatchEmail } from '../../../lib/emailService';
+import { getGatewayStatus, getGatewayBlockMessage } from '../../../lib/paymentGateways';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const token = extractBearerToken(req.headers.authorization);
@@ -87,6 +88,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const pricing = calculateBookingPrice(room.hourlyRate, slot.durationHours, dateStr);
     const method: 'PREPAID_WALLET' | 'VNPAY' | 'MOMO' =
       paymentMethod === 'VNPAY' || paymentMethod === 'MOMO' ? paymentMethod : 'PREPAID_WALLET';
+
+    // Server-side Kill-Switch Guard: chặn tuyệt đối nếu cổng thanh toán đang bị Admin đóng
+    const gatewayStatus = getGatewayStatus(method);
+    if (gatewayStatus && !gatewayStatus.isEnabled) {
+      return res.status(503).json({
+        success: false,
+        code: 'GATEWAY_DISABLED',
+        gateway: method,
+        message: getGatewayBlockMessage(method),
+      });
+    }
 
     if (method === 'PREPAID_WALLET') {
       if (user.walletBalance < pricing.totalAmount) {

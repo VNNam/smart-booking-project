@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { readStore, writeStore, toSafeUser } from '../../../lib/serverStore';
 import { extractBearerToken, verifySessionToken } from '../../../lib/security';
+import { getGatewayStatus, getGatewayBlockMessage } from '../../../lib/paymentGateways';
 
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -15,6 +16,27 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
 
   const amount = Number(req.body?.amount || 0);
   const provider = String(req.body?.provider || 'MOMO').toUpperCase();
+
+  // Server-side Kill-Switch Guard: kiểm tra Ví nội bộ & Cổng nạp tiền
+  const walletGw = getGatewayStatus('PREPAID_WALLET');
+  if (walletGw && !walletGw.isEnabled) {
+    return res.status(503).json({
+      success: false,
+      code: 'GATEWAY_DISABLED',
+      gateway: 'PREPAID_WALLET',
+      message: getGatewayBlockMessage('PREPAID_WALLET'),
+    });
+  }
+
+  const providerGw = getGatewayStatus(provider);
+  if (!providerGw || !providerGw.isEnabled) {
+    return res.status(503).json({
+      success: false,
+      code: 'GATEWAY_DISABLED',
+      gateway: provider,
+      message: getGatewayBlockMessage(provider),
+    });
+  }
 
   if (!Number.isFinite(amount) || amount < 50000 || amount > 50000000) {
     return res.status(400).json({

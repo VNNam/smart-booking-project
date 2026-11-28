@@ -23,6 +23,7 @@ export default function AdminHeader() {
         { href: '/corporate-debts', label: '🏢 Công nợ', active: router.pathname === '/corporate-debts' },
         { href: '/admin/rooms', label: '🚪 Quản lý Phòng & Giá', active: router.pathname.startsWith('/admin/rooms') },
         { href: '/admin/accounting', label: '📊 Kế toán & Đối soát', active: router.pathname.startsWith('/admin/accounting') },
+        { href: '/admin/payment-gateways', label: '🔌 Cổng Thanh Toán', active: router.pathname.startsWith('/admin/payment-gateways'), adminOnly: true },
         { href: '/admin/users', label: '👥 Quản lý Tài khoản', active: router.pathname.startsWith('/admin/users'), adminOnly: true },
     ];
 

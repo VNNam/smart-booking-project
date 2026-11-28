@@ -1,0 +1,65 @@
+{
+  "gateways": [
+    {
+      "code": "MOMO",
+      "name": "Ví MoMo (API v3)",
+      "provider": "M_Service (MoMo)",
+      "category": "ONLINE_GATEWAY",
+      "isEnabled": true,
+      "reasonCode": "NORMAL",
+      "maintenanceMessage": "",
+      "contractExpiresAt": "2027-12-31",
+      "updatedBy": "Hệ thống khởi tạo",
+      "updatedAt": "2026-11-28T09:00:00.000Z"
+    },
+    {
+      "code": "VNPAY",
+      "name": "VNPAY QR / ATM / Visa",
+      "provider": "VNPAY JSC",
+      "category": "ONLINE_GATEWAY",
+      "isEnabled": true,
+      "reasonCode": "NORMAL",
+      "maintenanceMessage": "",
+      "contractExpiresAt": "2027-06-30",
+      "updatedBy": "Hệ thống khởi tạo",
+      "updatedAt": "2026-11-28T09:00:00.000Z"
+    },
+    {
+      "code": "PREPAID_WALLET",
+      "name": "Ví Thành Viên Trả Trước",
+      "provider": "Smart Booking Internal Ledger",
+      "category": "INTERNAL_WALLET",
+      "isEnabled": true,
+      "reasonCode": "NORMAL",
+      "maintenanceMessage": "",
+      "contractExpiresAt": null,
+      "updatedBy": "Hệ thống khởi tạo",
+      "updatedAt": "2026-11-28T09:00:00.000Z"
+    },
+    {
+      "code": "CASH_ON_ARRIVAL",
+      "name": "Tiền Mặt Tại Quầy (Lễ tân)",
+      "provider": "Quầy Lễ Tân Nội Bộ",
+      "category": "OFFLINE_COUNTER",
+      "isEnabled": true,
+      "reasonCode": "NORMAL",
+      "maintenanceMessage": "",
+      "contractExpiresAt": null,
+      "updatedBy": "Hệ thống khởi tạo",
+      "updatedAt": "2026-11-28T09:00:00.000Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "pg-audit-init-01",
+      "gatewayCode": "MOMO",
+      "gatewayName": "Ví MoMo (API v3)",
+      "previousState": true,
+      "newState": true,
+      "reasonCode": "NORMAL",
+      "note": "Khởi tạo cấu hình vận hành mặc định cho toàn bộ cổng thanh toán.",
+      "actorName": "System Bootstrap",
+      "timestamp": "2026-11-28T09:00:00.000Z"
+    }
+  ]
+}

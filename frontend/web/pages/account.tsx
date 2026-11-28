@@ -53,6 +53,10 @@ export default function AccountPage() {
   // Nạp tiền ví
   const [topupProvider, setTopupProvider] = useState<'MOMO' | 'VNPAY'>('MOMO');
   const [topupMsg, setTopupMsg] = useState<string | null>(null);
+  const [topupErr, setTopupErr] = useState<string | null>(null);
+  const [gateways, setGateways] = useState<
+    Record<string, { code: string; isEnabled: boolean; maintenanceMessage: string }>
+  >({});
 
   // QR Modal
   const [qrBooking, setQrBooking] = useState<BookingItem | null>(null);
@@ -86,6 +90,21 @@ export default function AccountPage() {
 
   useEffect(() => {
     loadAccount();
+    fetch('/api/payment-gateways')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.gateways)) {
+          const map: Record<string, { code: string; isEnabled: boolean; maintenanceMessage: string }> = {};
+          json.gateways.forEach((g: any) => {
+            map[g.code] = g;
+          });
+          setGateways(map);
+          if (map['MOMO']?.isEnabled === false && map['VNPAY']?.isEnabled !== false) {
+            setTopupProvider('VNPAY');
+          }
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -135,6 +154,7 @@ export default function AccountPage() {
 
   const handleTopup = async (amount: number) => {
     setTopupMsg(null);
+    setTopupErr(null);
     const res = await CustomerAuth.authFetch('/api/account/wallet', {
       method: 'POST',
       body: JSON.stringify({ amount, provider: topupProvider }),
@@ -145,6 +165,8 @@ export default function AccountPage() {
       CustomerAuth.updateUser(json.user);
       setWalletTxs((prev) => [json.transaction, ...prev]);
       setTopupMsg(json.message);
+    } else {
+      setTopupErr(json.message || 'Không thể nạp tiền vào ví lúc này.');
     }
   };
 
@@ -439,31 +461,64 @@ export default function AccountPage() {
                   🎉 {topupMsg}
                 </div>
               )}
+              {topupErr && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-500/30 text-rose-800 text-xs">
+                  ⚠️ {topupErr}
+                </div>
+              )}
+              {gateways['PREPAID_WALLET']?.isEnabled === false && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs">
+                  🔴 Ví thành viên đang tạm ngưng: {gateways['PREPAID_WALLET']?.maintenanceMessage || 'Hệ thống đang bảo trì.'}
+                </div>
+              )}
               <div className="flex space-x-2 text-xs">
-                {(['MOMO', 'VNPAY'] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setTopupProvider(p)}
-                    className={`flex-1 py-2 rounded-xl font-bold border ${
-                      topupProvider === p
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-500 border-slate-200'
-                    }`}
-                  >
-                    {p === 'MOMO' ? 'Ví MoMo' : 'VNPAY QR'}
-                  </button>
-                ))}
+                {(['MOMO', 'VNPAY'] as const).map((p) => {
+                  const enabled = gateways[p]?.isEnabled !== false;
+                  return (
+                    <button
+                      key={p}
+                      disabled={!enabled}
+                      onClick={() => enabled && setTopupProvider(p)}
+                      className={`flex-1 py-2 rounded-xl font-bold border transition ${
+                        !enabled
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                          : topupProvider === p
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-emerald-400'
+                      }`}
+                    >
+                      {p === 'MOMO' ? 'Ví MoMo' : 'VNPAY QR'}
+                      {!enabled && ' (Đóng)'}
+                    </button>
+                  );
+                })}
               </div>
+              {(gateways['MOMO']?.isEnabled === false || gateways['VNPAY']?.isEnabled === false) && (
+                <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 space-y-1">
+                  {gateways['MOMO']?.isEnabled === false && (
+                    <div>• <strong>MoMo:</strong> {gateways['MOMO']?.maintenanceMessage || 'Đang tạm ngưng.'}</div>
+                  )}
+                  {gateways['VNPAY']?.isEnabled === false && (
+                    <div>• <strong>VNPAY:</strong> {gateways['VNPAY']?.maintenanceMessage || 'Đang tạm ngưng.'}</div>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-2">
-                {[500000, 1000000, 2000000].map((amt) => (
-                  <button
-                    key={amt}
-                    onClick={() => handleTopup(amt)}
-                    className="py-2.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-xs font-bold transition"
-                  >
-                    +{amt / 1000}k
-                  </button>
-                ))}
+                {[500000, 1000000, 2000000].map((amt) => {
+                  const canTopup =
+                    gateways['PREPAID_WALLET']?.isEnabled !== false &&
+                    gateways[topupProvider]?.isEnabled !== false;
+                  return (
+                    <button
+                      key={amt}
+                      disabled={!canTopup}
+                      onClick={() => handleTopup(amt)}
+                      className="py-2.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-xs font-bold transition"
+                    >
+                      +{amt / 1000}k
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
